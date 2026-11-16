@@ -84,7 +84,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:#1264d8}
 #printArea th,#printArea td{border:1px solid #444;padding:5px 6px;text-align:left;text-transform:none;color:#000;font-size:11px}
 #printArea th{background:#e5e7eb;-webkit-print-color-adjust:exact;print-color-adjust:exact}#printArea tr.pr-g th{background:#cfe0ff;font-size:12px}
 #printArea .pr-num{text-align:right}#printArea tr.pr-tot td{background:#eef4ff;-webkit-print-color-adjust:exact;print-color-adjust:exact}#printArea .pr-foot{font-size:10px;color:#555;margin-top:8px}
-@page{size:A4;margin:12mm}
+@page{size:A4 portrait;margin:10mm}
 @media print{body>.app,.mobilebar,.modal,.save-toast{display:none!important}#printArea{display:block!important}body{max-width:none!important;margin:0!important;padding:0!important;background:#fff!important}}
 @media(max-width:1000px){.mobileStats{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.mobileStats>.mobileStat{grid-column:span 1;min-height:90px;padding:11px 4px 11px 11px}.mobileStats>.mobileStat.w2{grid-column:span 2;min-height:90px;padding:11px 8px 11px 12px}.mobileStats>.mobileStat:not(.w2) span{font-size:8.5px;letter-spacing:0;min-height:2.5em}.mobileStats>.mobileStat:not(.w2) b{font-size:22px;margin-top:5px}.mobileStats>.mobileStat.w2 span{font-size:9.5px;min-height:2.5em}.mobileStats>.mobileStat.w2 b{font-size:22px;margin-top:5px}.mobileStat[data-page]{cursor:pointer}
 .mobileStat{min-height:96px;padding:12px 8px 12px 12px;align-items:flex-start;justify-content:center}
@@ -137,6 +137,27 @@ img,video,canvas,svg,input,select,textarea{max-width:100%}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b1f3a"><link rel="apple-touch-icon" href="icon-192.png">
 <style>.mobileActions,.quick{display:none!important}</style>
+<style>
+/* ===== Pare-parehong, propesyonal na button ===== */
+.btn,button.btn,a.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;line-height:1.25;text-align:center;text-decoration:none;box-sizing:border-box;border:1px solid transparent;transition:filter .15s,transform .05s}
+.btn:active{transform:scale(.98)}
+.btn.primary{box-shadow:0 2px 6px rgba(18,100,216,.28)}
+.btn.gray{border-color:#dde3ec}
+.btn.danger{border-color:#fbcaca}
+.btn.light{border-color:rgba(255,255,255,.6);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.tablewrap .btn,table .btn{min-height:34px;padding:6px 12px;font-size:13px;border-radius:8px}
+.individual-card a,.individual-card a:visited{color:#fff!important;text-decoration:underline!important;font-weight:700}
+.modalbox{max-height:calc(100dvh - 40px)}
+.modalbox .actions{position:sticky;bottom:-20px;z-index:3;background:#fff;padding:12px 0 4px;margin-top:10px;border-top:1px solid #eef1f5;display:flex;gap:10px}
+.modalbox .actions .btn{flex:1 1 0}
+@media(max-width:1000px){
+ .actions,.profile-actions,.toolbar{gap:10px}
+ .actions .btn,.profile-actions .btn,.toolbar .btn{flex:1 1 calc(50% - 10px);min-width:0}
+ .toolbar .search,.toolbar>.field,.toolbar>select,.toolbar>input{flex:1 1 100%}
+ .modalbox .actions .btn{flex:1 1 0}
+ .tablewrap .actions .btn,table .actions .btn{flex:0 0 auto}
+}
+</style>
 </head>
 <body>
 <div class="app">
@@ -440,6 +461,7 @@ function employeeModal(editId=null){
  <label><span>Position</span><input class="field cap" name="position" value="${esc(e.position)}" required></label>
  <label><span>Daily Rate (₱)</span><input class="field" name="rate" type="number" min="0" step=".01" value="${esc(e.rate)}" required></label>
  <label><span>Daily Allowance (₱)</span><input class="field" name="allowance" type="number" min="0" step=".01" value="${esc(e.allowance||'')}" placeholder="0"></label>
+  <label><span>Uri ng Employee</span><select class="field" name="etype"><option value="Regular" ${e.etype!=='Part-time'?'selected':''}>Regular</option><option value="Part-time" ${e.etype==='Part-time'?'selected':''}>Part-time</option></select></label>
  ${(e.rh&&e.rh.length>1)?`<div class="full label">Rate history: ${e.rh.map(x=>(x.f.startsWith('0000')?'Simula':fmtDate(x.f))+' '+peso(x.r)+(x.a?' + '+peso(x.a)+' allow.':'')).join(' → ')}</div>`:''}
  <label><span>Group</span><select class="field" name="group"><option value="" ${!e.group?'selected':''}>No Group</option>${db.groups.map(g=>`<option value="${esc(g.name)}" ${g.name===e.group?'selected':''}>${esc(g.name)}</option>`).join('')}</select></label>
  <label><span>Contact Number</span><input class="field" name="contact" type="tel" inputmode="tel" placeholder="Hal. 09123456789" value="${esc(e.contact||'')}"></label>
@@ -851,7 +873,8 @@ function printReport(fileTitle,inner){
  window.addEventListener('afterprint',done);
  setTimeout(()=>window.print(),80);
 }
-function exportPayrollPDF(){
+function exportPayrollPDF(){payExportDlg()}
+function exportPayrollPDFold(){
  const p=selPeriod(),{s,e:end}=bounds(p),active=db.employees.filter(e=>e.status==='Active').sort(byName);
  const gnames=db.groups.map(g=>g.name),blocks=gnames.map(n=>({n,list:active.filter(e=>e.group===n)}));
  const other=active.filter(e=>!gnames.includes(e.group));if(other.length)blocks.push({n:'No Group',list:other});
@@ -862,6 +885,57 @@ function exportPayrollPDF(){
   return `<table><thead><tr class="pr-g"><th colspan="10">${esc(b.n)}</th></tr><tr><th>Employee</th><th>Days</th><th>Basic Pay</th><th>Allowance</th><th>OT</th><th>Cash Advance</th><th>Carry-Over</th><th>Ibinawas CA</th><th>Natitira</th><th>Net Pay</th></tr></thead><tbody>${rows}<tr class="pr-tot"><td colspan="9">Net Pay — ${esc(b.n)}</td><td class="pr-num"><b>${peso(total)}</b></td></tr></tbody></table>`;
  }).join('')||'<p>No active employees.</p>';
  printReport(`Payroll-Summary_${s}_to_${end}`,`<div class="pr-t">PAYROLL SUMMARY</div><div class="pr-sub">Period: ${fmtPeriod(s,end)}</div>${body}`);
+}
+
+function payExportDlg(){
+ const p=selPeriod(),mo=p.y+'-'+String(p.m).padStart(2,'0');
+ const opts='<option value="all">Lahat ng Group (kasama ang Part-time)</option>'+db.groups.map((g,i)=>'<option value="g'+i+'">'+esc(g.name)+'</option>').join('')+'<option value="none">Walang Group lang</option><option value="part">Part-time lang</option>';
+ const hs=v=>'<select id="'+v+'" class="field"><option value="1">1 - 15</option><option value="2">16 - katapusan</option></select>';
+ openModal('Export Payroll PDF','<div style="display:grid;gap:10px"><div><b>Mula</b><div style="display:flex;gap:6px"><input id="xpM1" type="month" class="field" value="'+mo+'">'+hs('xpH1')+'</div></div><div><b>Hanggang</b><div style="display:flex;gap:6px"><input id="xpM2" type="month" class="field" value="'+mo+'">'+hs('xpH2')+'</div></div><div><b>Group</b><select id="xpG" class="field">'+opts+'</select></div><small>Ang Regular ay kada 15-araw na period. Ang Part-time ay pinagsama sa isang linya sa buong range. Para buo ang record ng part-time, isama ang lahat ng period na pinagtrabahuhan niya.</small><button class="btn primary" onclick="exportPayrollPDF2()">⬇ Export PDF</button></div>');
+ $('xpH1').value=$('xpH2').value=String(p.h);
+}
+function exportPayrollPDF2(){
+ const g=$('xpG').value,v1=$('xpM1').value,v2=$('xpM2').value;if(!v1||!v2){alert('Pumili ng buwan.');return}
+ const [y1,m1]=v1.split('-').map(Number),[y2,m2]=v2.split('-').map(Number),a={y:y1,m:m1,h:+$('xpH1').value},b={y:y2,m:m2,h:+$('xpH2').value};
+ const key=q=>(q.y*12+q.m)*2+q.h;
+ if(key(a)>key(b)){alert('Mali ang range: ang "Mula" ay dapat bago ang "Hanggang".');return}
+ if(key(b)-key(a)>47){alert('Masyadong mahaba ang range (hanggang 24 buwan lang).');return}
+ const gl=g==='all'?'Lahat ng Group':g==='none'?'Walang Group':g==='part'?'Part-time lang':db.groups[+g.slice(1)].name;
+ closeModal();
+ const isPT=e=>e.etype==='Part-time',first=bounds(a).s,last=bounds(b).e;
+ const active=db.employees.filter(e=>e.status==='Active').sort(byName),gnames=db.groups.map(x=>x.name);
+ const reg=active.filter(e=>!isPT(e)),pts=active.filter(isPT);
+ let blocks=gnames.map(n=>({n,list:reg.filter(e=>e.group===n)}));const other=reg.filter(e=>!gnames.includes(e.group));if(other.length)blocks.push({n:'No Group',list:other});
+ let ptList=pts;
+ if(g==='part')blocks=[];
+ else if(g==='none'){blocks=blocks.filter(x=>x.n==='No Group');ptList=pts.filter(e=>!gnames.includes(e.group))}
+ else if(g!=='all'){const nm=db.groups[+g.slice(1)].name;blocks=blocks.filter(x=>x.n===nm);ptList=pts.filter(e=>e.group===nm)}
+ blocks=blocks.filter(x=>x.list.length);
+ let body='',grand=0,pages=0;
+ if(blocks.length)for(let q=a;key(q)<=key(b);q=nextPeriod(q)){
+  const {s,e:end}=bounds(q);
+  const tabs=blocks.map(bl=>{let total=0;
+   const rows=bl.list.map(e=>{const r=empPay(e,q);total+=r.net;
+    return '<tr><td>'+esc(e.name)+'</td><td class="pr-num">'+r.days+'</td><td class="pr-num">'+peso(r.basic)+'</td><td class="pr-num">'+peso(r.allow)+'</td><td class="pr-num">'+peso(r.ot)+'</td><td class="pr-num">'+peso(r.adv)+'</td><td class="pr-num">'+peso(r.carry)+'</td><td class="pr-num">'+peso(r.ded)+'</td><td class="pr-num">'+peso(r.bal)+'</td><td class="pr-num"><b>'+peso(r.net)+'</b></td></tr>'}).join('');
+   grand+=total;
+   return '<table><thead><tr class="pr-g"><th colspan="10">'+esc(bl.n)+'</th></tr><tr><th>Employee</th><th>Days</th><th>Basic Pay</th><th>Allowance</th><th>OT</th><th>Cash Advance</th><th>Carry-Over</th><th>Ibinawas CA</th><th>Natitira</th><th>Net Pay</th></tr></thead><tbody>'+rows+'<tr class="pr-tot"><td colspan="9">Net Pay — '+esc(bl.n)+'</td><td class="pr-num"><b>'+peso(total)+'</b></td></tr></tbody></table>'}).join('');
+  body+='<div'+(pages++?' style="page-break-before:always"':'')+'><div class="pr-sub" style="margin:10px 0 4px"><b>Period: '+fmtPeriod(s,end)+'</b></div>'+tabs+'</div>';
+ }
+ let ptTotal=0,ptRows=[];
+ const fd=x=>new Date(x+'T00:00:00').toLocaleDateString('en-PH',{month:'short',day:'numeric'});
+ ptList.forEach(e=>{
+  let d=0,bs=0,al=0,o=0,ad=0,ed=0,nt=0,carry=null,bal=0;
+  for(let q=a;key(q)<=key(b);q=nextPeriod(q)){const r=empPay(e,q);d+=r.days;bs+=r.basic;al+=r.allow;o+=r.ot;ad+=r.adv;ed+=r.ded;nt+=r.net;if(carry===null)carry=r.carry;bal=r.bal}
+  if(!d&&!ad&&!(carry>0)&&!nt)return;
+  const ds=empRecs(e).a.filter(x=>x.date>=first&&x.date<=last&&(x.status==='Present'||x.status==='Half Day')).map(x=>x.date).sort();
+  const wd=ds.length?(ds[0]===ds[ds.length-1]?fd(ds[0]):fd(ds[0])+' – '+fd(ds[ds.length-1])):'—';
+  ptTotal+=nt;
+  ptRows.push('<tr><td>'+esc(e.name)+'<br><small>'+wd+'</small></td><td class="pr-num">'+d+'</td><td class="pr-num">'+peso(bs)+'</td><td class="pr-num">'+peso(al)+'</td><td class="pr-num">'+peso(o)+'</td><td class="pr-num">'+peso(ad)+'</td><td class="pr-num">'+peso(carry||0)+'</td><td class="pr-num">'+peso(ed)+'</td><td class="pr-num">'+peso(bal)+'</td><td class="pr-num"><b>'+peso(nt)+'</b></td></tr>');
+ });
+ if(ptRows.length)body+='<div'+(pages++?' style="page-break-before:always"':'')+'><div class="pr-sub" style="margin:10px 0 4px"><b>Petsa: '+fmtPeriod(first,last)+'</b></div><table><thead><tr class="pr-g"><th colspan="10">PART-TIME</th></tr><tr><th>Employee (petsa ng trabaho)</th><th>Days</th><th>Basic Pay</th><th>Allowance</th><th>OT</th><th>Cash Advance</th><th>Carry-Over</th><th>Ibinawas CA</th><th>Natitira</th><th>Net Pay</th></tr></thead><tbody>'+ptRows.join('')+'<tr class="pr-tot"><td colspan="9">Net Pay — PART-TIME</td><td class="pr-num"><b>'+peso(ptTotal)+'</b></td></tr></tbody></table></div>';
+ if(!body){alert('Walang employee na tumutugma sa napili.');return}
+ if(grand&&ptRows.length||pages>1)body+='<div class="pr-sub" style="margin-top:14px"><b>KABUUANG NET PAY'+(grand?' — Regular: '+peso(grand):'')+(ptRows.length?' • Part-time: '+peso(ptTotal):'')+' • Kabuuan: '+peso(grand+ptTotal)+'</b></div>';
+ printReport('Payroll-Summary_'+first+'_to_'+last,'<div class="pr-t">PAYROLL SUMMARY</div><div class="pr-sub">'+esc(gl)+' • '+fmtPeriod(first,last)+'</div>'+body);
 }
 function exportSummaryPDF(){
  const recs=new Map(db.attendance.filter(a=>a.date===sumDate).map(a=>[a.employee,a]));
