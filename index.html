@@ -459,7 +459,7 @@ function employeeModal(editId=null){
   $('empForm').querySelector('button[type=submit]').disabled=!!d;return !d;
  };
  $('empFirst').addEventListener('input',checkEmpName);$('empLast').addEventListener('input',checkEmpName);checkEmpName();
- {const f=$('empForm'),sync=()=>{const m=f.paytype.value==='Monthly';$('lblRate').textContent=m?'Buwanang Sahod (₱)':'Daily Rate (₱)';$('lblAllow').textContent=m?'Buwanang Allowance (₱)':'Daily Allowance (₱)';document.querySelectorAll('#empForm .mo').forEach(x=>x.style.display=m?'':'none');};f.paytype.onchange=sync;sync();const chg=()=>{$('rhRow').style.display=(editId&&(+f.rate.value!==+(e.rate||0)||(+f.allowance.value||0)!==+(e.allowance||0)))?'':'none'};f.rate.addEventListener('input',chg);f.allowance.addEventListener('input',chg)}
+ {const f=$('empForm'),sync=()=>{const m=f.paytype.value==='Monthly';$('lblRate').textContent=m?'Buwanang Sahod (₱)':'Daily Rate (₱)';$('lblAllow').textContent=m?'Buwanang Allowance (₱)':'Daily Allowance (₱)';document.querySelectorAll('#empForm .mo').forEach(x=>x.style.display=m?'':'none');};f.paytype.onchange=sync;sync();const chg=()=>{$('rhRow').style.display=(editId&&f.paytype.value===(e.paytype||'Daily')&&(+f.rate.value!==+(e.rate||0)||(+f.allowance.value||0)!==+(e.allowance||0)))?'':'none'};f.rate.addEventListener('input',chg);f.allowance.addEventListener('input',chg)}
 $('empForm').onsubmit=ev=>{try{empSubmit(ev)}catch(err){ev.preventDefault();alert('HINDI NA-SAVE: '+err.message)}};
  function empSubmit(ev){
   ev.preventDefault();if(!checkEmpName()){$('empFirst').focus();return}
@@ -468,17 +468,19 @@ $('empForm').onsubmit=ev=>{try{empSubmit(ev)}catch(err){ev.preventDefault();aler
   if(obj.paytype==='Monthly'){if(!obj.mstart){alert('Ilagay ang Simula ng Trabaho para sa buwanang sahod.');return}obj.etype='Regular'}else{obj.paytype='Daily';obj.mstart='';obj.mend=''}
   if(editId){
    const i=db.employees.findIndex(x=>x.id===editId),old=db.employees[i];
+   if(old.paytype==='Monthly'&&obj.paytype!=='Monthly'){alert('Hindi puwedeng ibalik sa Arawan ang employee na buwanan na. Gumawa ng bagong employee record para sa arawan.');return}
    let rh=Array.isArray(old.rh)&&old.rh.length?old.rh.map(x=>({...x})):[{f:'0000-01-01',r:+old.rate||0,a:+old.allowance||0}];
-   const last=rh[rh.length-1];
-   if(Math.abs(last.r-obj.rate)>1e-9||Math.abs(last.a-obj.allowance)>1e-9){
-    let f=String(rhd||dateISO()).trim();
+   rh.forEach(x=>{if(x.m===undefined)x.m=(old.paytype==='Monthly'&&Math.abs(+x.r-(+old.rate||0))<1e-9)?1:0});
+   const mFlag=obj.paytype==='Monthly'?1:0,typeChg=(old.paytype==='Monthly')!==(obj.paytype==='Monthly'),last=rh[rh.length-1];
+   if(typeChg||Math.abs(last.r-obj.rate)>1e-9||Math.abs(last.a-obj.allowance)>1e-9){
+    let f=String((typeChg?obj.mstart:rhd)||dateISO()).trim();
     if(!/^\d{4}-\d{2}-\d{2}$/.test(f)||isNaN(new Date(f+'T00:00:00'))){alert('Maling petsa. Gamitin ang YYYY-MM-DD, hal. 2026-10-01.');return}
     const j=rh.findIndex(x=>x.f===f);
-    if(j>=0){rh[j].r=obj.rate;rh[j].a=obj.allowance}else{rh.push({f,r:obj.rate,a:obj.allowance});rh.sort((x,y)=>x.f<y.f?-1:1)}
+    if(j>=0){rh[j].r=obj.rate;rh[j].a=obj.allowance;rh[j].m=mFlag}else{rh.push({f,r:obj.rate,a:obj.allowance,m:mFlag});rh.sort((x,y)=>x.f<y.f?-1:1)}
    }
    obj.rate=rh[rh.length-1].r;obj.allowance=rh[rh.length-1].a;obj.rh=rh;
    db.employees[i]=Object.assign({},old,obj);
-  }else{obj.rh=[{f:'0000-01-01',r:obj.rate,a:obj.allowance}];db.employees.push(obj)}
+  }else{obj.rh=[{f:'0000-01-01',r:obj.rate,a:obj.allowance,m:obj.paytype==='Monthly'?1:0}];db.employees.push(obj)}
   save();closeModal();go('employees');showSaveNotification(editId?'Employee updated successfully!':'Employee saved successfully!');
  }
 }
@@ -605,16 +607,23 @@ function pKeyS(p){return p.y+'-'+String(p.m).padStart(2,'0')+'-'+p.h}
 function caKey(e,p){return e.id+'|'+pKeyS(p)}
 function empRecs(e){const k='R|'+e.id;let r=PAYC.get(k);if(!r){r={a:db.attendance.filter(x=>x.employee===e.id),v:db.advances.filter(x=>x.employee===e.id)};PAYC.set(k,r)}return r}
 function mDiv(){const v=+(db.settings&&db.settings.mdiv);return v>=1?v:26}
+function rhPick(e,d,wantM){let x=null;for(const k of (e.rh||[])){const isM=k.m===1||(k.m===undefined&&e.paytype==='Monthly'&&Math.abs(+k.r-(+e.rate||0))<1e-9);if(isM===wantM&&k.f<=d)x=k}return x}
+function dailyAt(e,d){const x=rhPick(e,d,false);return x?{r:+x.r||0,a:+x.a||0}:{r:0,a:0}}
+function monthlyAt(e,d){const x=rhPick(e,d,true)||(e.rh||[]).find(k=>k.m===1||(k.m===undefined&&Math.abs(+k.r-(+e.rate||0))<1e-9));return x?{r:+x.r||0,a:+x.a||0}:{r:+e.rate||0,a:+e.allowance||0}}
 function monthlyPart(e,s,end){
- const mult=otMult(),rt=rateAt(e,s),de=rt.r/mDiv(),da=rt.a/mDiv(),D=x=>new Date(x+'T00:00:00').getTime();
+ const mult=otMult(),D=x=>new Date(x+'T00:00:00').getTime();
  let fa=null;empRecs(e).a.forEach(a=>{if(a.date&&(fa===null||a.date<fa))fa=a.date});
- const st=e.mstart||fa||'9999-12-31',en=e.mend||'9999-12-31';
- let cov=0;
- if(s<=dateISO()){const A=st>s?st:s,B=en<end?en:end;if(A<=B)cov=((D(B)-D(A))/864e5+1)/((D(end)-D(s))/864e5+1)}
- let days=0,oh=0,lost=0,ot=0;
- empRecs(e).a.filter(a=>a.date>=s&&a.date<=end).forEach(a=>{const d=a.status==='Present'?1:(a.status==='Half Day'?.5:0),h=+a.ot||0;days+=d;oh+=h;ot+=h*(de/8)*mult;lost+=a.status==='Absent'?1:(a.status==='Half Day'?.5:0)});
- if(!cov)return {days,oh,basic:0,allow:0,ot};
- return {days,oh,basic:Math.max(0,r2(rt.r/2*cov-lost*de)),allow:Math.max(0,r2(rt.a/2*cov-lost*da)),ot};
+ const st=e.mstart||fa||'9999-12-31',en=e.mend||'9999-12-31',A=st>s?st:s,B=en<end?en:end;
+ let cov=0;if(s<=dateISO()&&A<=B)cov=((D(B)-D(A))/864e5+1)/((D(end)-D(s))/864e5+1);
+ const mr=monthlyAt(e,A),de=mr.r/mDiv(),da=mr.a/mDiv();
+ let days=0,oh=0,lost=0,ot=0,dB=0,dA=0;
+ empRecs(e).a.filter(a=>a.date>=s&&a.date<=end).forEach(a=>{
+  const d=a.status==='Present'?1:(a.status==='Half Day'?.5:0),h=+a.ot||0;days+=d;oh+=h;
+  if(a.date<st){const r=dailyAt(e,a.date);dB+=d*r.r;dA+=d*r.a;ot+=h*(r.r/8)*mult}
+  else{ot+=h*(de/8)*mult;lost+=a.status==='Absent'?1:(a.status==='Half Day'?.5:0)}
+ });
+ if(!cov)return {days,oh,basic:r2(dB),allow:r2(dA),ot};
+ return {days,oh,basic:r2(dB+Math.max(0,mr.r/2*cov-lost*de)),allow:r2(dA+Math.max(0,mr.a/2*cov-lost*da)),ot};
 }
 function rateLine(e){return e.paytype==='Monthly'?'Buwanang Sahod: <b>'+peso(e.rate)+'</b><br>Buwanang Allowance: <b>'+peso(e.allowance||0)+'</b>':'Daily Rate: <b>'+peso(e.rate)+'</b><br>Daily Allowance: <b>'+peso(e.allowance||0)+'</b>'}
 function syncSettings(){const o=$('otMultiplier'),m=$('mDivisor');if(o)o.value=(db.settings&&db.settings.ot)||1.25;if(m)m.value=(db.settings&&db.settings.mdiv)||26}
